@@ -61,10 +61,11 @@ the running container as it is:
 npx wrangler deploy --containers-rollout=none
 ```
 
-Set the secret once, from the Heroku app that holds it today:
+The secret is set (copied from the Heroku app before it was deleted). To rotate it, set the
+new value here and in every ps-rails deployment's `PHX_PARSER_AUTH_TOKEN` together:
 
 ```bash
-heroku config:get PHX_PARSER_AUTH_TOKEN -a ps-phx-parser | npx wrangler secret put PHX_PARSER_AUTH_TOKEN
+npx wrangler secret put PHX_PARSER_AUTH_TOKEN
 ```
 
 **This Worker serves prod.** Every `wrangler deploy` here, and every merge to main, is a
@@ -85,8 +86,8 @@ a second host first.
    without a token answers 401, and a large PHPP uploaded on staging parses. Record below
    the wake time, the parse time (202 to `done`) and the container's peak memory
    (Cloudflare dashboard › Containers › phx-parser › Metrics).
-4. Remove the domain from Heroku (`heroku domains:remove phx.passivsure.com -a ps-phx-parser`),
-   scale the app to zero, watch a few days, then delete it.
+4. Remove the domain from Heroku, scale the app to zero, then delete it. Done 2026-12-21:
+   the domain removed, the dyno stopped and `ps-phx-parser` destroyed the same day.
 
 ## Measured
 

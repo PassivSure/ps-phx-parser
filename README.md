@@ -49,10 +49,9 @@ main deploys** once the tests pass. The `Dockerfile` installs with `uv sync --lo
 --no-dev`, so `uv.lock` must agree with `pyproject.toml` (CI checks it). Size, the
 one-instance rule, secrets and the cutover from Heroku: [cloudflare/README.md](cloudflare/README.md).
 
-The Heroku app `ps-phx-parser` served `phx.passivsure.com` before the cutover and is kept
-until it is deleted. Its buildpack detects `uv.lock` and runs
-`uv sync --locked --no-dev`; no `requirements.txt` is needed, and shipping one alongside
-`uv.lock` triggers a "multiple package managers detected" build failure. To update deps:
+The Heroku app `ps-phx-parser` served `phx.passivsure.com` until the cutover and was deleted
+on 2026-12-21. The container image installs from `uv.lock` (`uv sync --locked --no-dev`), so no
+`requirements.txt` is needed. To update deps:
 
 ```bash
 uv add <package>        # or `uv add --dev <package>` for test-only deps
@@ -66,7 +65,7 @@ git add pyproject.toml uv.lock
 | Env var | Required | Purpose |
 |---|---|---|
 | `PHX_PARSER_AUTH_TOKEN` | yes (in prod) | Shared secret. `/parse` requires `Authorization: Bearer <token>`. Must match `PHX_PARSER_AUTH_TOKEN` on the ps-rails side. Generate with `openssl rand -hex 32`. If unset, auth is disabled (a startup warning is logged) — fine for tests/CI, **unsafe for any publicly reachable host**. |
-| `PORT` | (auto) | Heroku injects; the container image sets 8000. |
+| `PORT` | 8000 | Set by the container image. |
 
 `/health` and `/versions` are open in the service. On Cloudflare the Worker leaves only `/health` open.
 
