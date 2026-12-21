@@ -44,13 +44,13 @@ uv run ruff check .              # lint
 
 ## Deployment
 
-A Cloudflare Container behind a small Worker, at `phx-parser.passivsure.com`; **merging to
+A Cloudflare Container behind a small Worker, at `phx.passivsure.com`; **merging to
 main deploys** once the tests pass. The `Dockerfile` installs with `uv sync --locked
 --no-dev`, so `uv.lock` must agree with `pyproject.toml` (CI checks it). Size, the
 one-instance rule, secrets and the cutover from Heroku: [cloudflare/README.md](cloudflare/README.md).
 
-The Heroku app `ps-phx-parser` (`phx.passivsure.com`) keeps serving until every ps-rails
-deployment has moved its `PHX_PARSER_BASE_URL`. Its buildpack detects `uv.lock` and runs
+The Heroku app `ps-phx-parser` served `phx.passivsure.com` before the cutover and is kept
+until it is deleted. Its buildpack detects `uv.lock` and runs
 `uv sync --locked --no-dev`; no `requirements.txt` is needed, and shipping one alongside
 `uv.lock` triggers a "multiple package managers detected" build failure. To update deps:
 

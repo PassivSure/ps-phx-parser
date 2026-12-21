@@ -7,7 +7,7 @@ const TOKEN = "parser-token";
 
 function req(path: string, auth?: string, method = "GET"): Request {
   const headers = auth ? { Authorization: auth } : undefined;
-  return new Request(`https://phx-parser.passivsure.com${path}`, { method, headers });
+  return new Request(`https://phx.passivsure.com${path}`, { method, headers });
 }
 
 test("health is open without a token", async () => {
