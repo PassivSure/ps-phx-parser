@@ -92,4 +92,11 @@ a second host first.
 
 - Local Docker, 1 vCPU / 3 GiB cap, 34 MB PHPP 10.6 workbook (2026-12-21): 41 s from 202 to
   `done`, memory near 150 MiB throughout.
-- Staging: not yet measured.
+- Staging through `phx.passivsure.com` (2026-12-21), container already awake, the easyPH workbook
+  "2536 Holmes" uploaded on app-staging: `POST /parse` at 15:16:14, ps-rails' 10 s polls ran
+  until 15:17:54, so the parse took 90–100 s, and the app's extraction then completed. Container
+  memory peaked near 140 MiB of the 3 GiB, CPU near 17 % of the one vCPU. A cold wake answered
+  `/health` in 3.4 s, inside ps-rails' 5 s open timeout. ps-rails gives up after 30 polls
+  (about 5 minutes), so a parse this size has room to spare.
+- Each request appears twice in the Worker's logs: once for the Worker and once for the
+  container's Durable Object (`executionModel: durableObject`). It is one request, not a retry.
