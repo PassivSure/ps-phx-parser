@@ -7,12 +7,8 @@
   // phx.passivsure.com is the address every ps-rails deployment's PHX_PARSER_BASE_URL uses.
   // It was the Heroku app ps-phx-parser's custom domain until this cutover: its CNAME to
   // herokudns.com must be deleted from the zone before a deploy can claim it (README
-  // "Cutover"). phx-parser.passivsure.com is the address staging was checked on first; drop
-  // it once nothing points at it.
-  "routes": [
-    { "pattern": "phx.passivsure.com", "custom_domain": true },
-    { "pattern": "phx-parser.passivsure.com", "custom_domain": true }
-  ],
+  // "Cutover").
+  "routes": [{ "pattern": "phx.passivsure.com", "custom_domain": true }],
   // The custom domain is the only way in: no workers.dev address, no preview URLs.
   "workers_dev": false,
   "preview_urls": false,

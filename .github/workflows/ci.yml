@@ -3,9 +3,8 @@ name: CI
 # Tests on every pull request and every push to main. On main, once the Python
 # tests and the Worker tests pass, the Deploy job ships the service to
 # Cloudflare (`wrangler deploy` from cloudflare/). The Worker at
-# phx-parser.passivsure.com serves every ps-rails deployment that points
-# PHX_PARSER_BASE_URL at it, so once prod does, a merge that passes is a
-# production deploy.
+# phx.passivsure.com serves staging, prod and demo, so a merge that passes
+# is a production deploy.
 
 on:
   push:
