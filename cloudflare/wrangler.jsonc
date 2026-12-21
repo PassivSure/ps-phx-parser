@@ -4,11 +4,15 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
-  // phx-parser.passivsure.com (zone passivsure.com). NOT phx.passivsure.com: that host is
-  // still a custom domain on the Heroku app ps-phx-parser, and taking it here would move
-  // staging, prod and demo at once. Each ps-rails app moves by its own PHX_PARSER_BASE_URL,
-  // staging first (README "Cutover").
-  "routes": [{ "pattern": "phx-parser.passivsure.com", "custom_domain": true }],
+  // phx.passivsure.com is the address every ps-rails deployment's PHX_PARSER_BASE_URL uses.
+  // It was the Heroku app ps-phx-parser's custom domain until this cutover: its CNAME to
+  // herokudns.com must be deleted from the zone before a deploy can claim it (README
+  // "Cutover"). phx-parser.passivsure.com is the address staging was checked on first; drop
+  // it once nothing points at it.
+  "routes": [
+    { "pattern": "phx.passivsure.com", "custom_domain": true },
+    { "pattern": "phx-parser.passivsure.com", "custom_domain": true }
+  ],
   // The custom domain is the only way in: no workers.dev address, no preview URLs.
   "workers_dev": false,
   "preview_urls": false,

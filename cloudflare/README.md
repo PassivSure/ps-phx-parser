@@ -4,11 +4,11 @@ ps-phx-parser runs in a Cloudflare Container fronted by a small Worker (`src/ind
 the way openph-service does (`openph-service/cloudflare/`). The container sleeps after
 16 minutes without requests, so it costs only while it is awake.
 
-- **Worker:** `phx-parser` at https://phx-parser.passivsure.com (custom domain). Its
-  workers.dev address and preview URLs are off, so this is the only way in.
-  **Not `phx.passivsure.com`:** that host is a custom domain on the Heroku app
-  `ps-phx-parser` until the cutover is done; claiming it here would move staging, prod and
-  demo at once.
+- **Worker:** `phx-parser` at https://phx.passivsure.com (custom domain), the address every
+  ps-rails deployment's `PHX_PARSER_BASE_URL` uses, so it serves staging, prod and demo. It
+  also answers at https://phx-parser.passivsure.com, where staging was checked before
+  `phx.passivsure.com` moved off Heroku; drop that route once nothing points at it. Its
+  workers.dev address and preview URLs are off, so these are the only ways in.
 - **One instance, never a pool.** `POST /parse` answers 202 with a job id and the parse runs
   in the background, its state in the process's memory (`app/jobs.py`). Every poll must
   reach the instance that took the parse, so the Worker sends every request to one named
@@ -72,14 +72,21 @@ deploy.**
 
 ## Cutover
 
-1. Deploy (merge, or by hand) and set the secret. `curl https://phx-parser.passivsure.com/health`
+Every ps-rails deployment uses `https://phx.passivsure.com`, so moving that host moves all
+three at once. Staging is checked first on the Worker's own host:
+
+1. Deploy (the first merge did) and set the secret. `curl https://phx-parser.passivsure.com/health`
    answers `{"status":"ok"}`; `/versions` without a token answers 401.
 2. Point **passivsure-staging**'s `PHX_PARSER_BASE_URL` at `https://phx-parser.passivsure.com`,
    upload a large PHPP, and record below the wake time, the parse time (202 to `done`) and
    the container's peak memory (Cloudflare dashboard › Containers › phx-parser › Metrics).
-3. Then passivsure-prod, then passivsure-demo.
-4. Scale the Heroku app to zero, watch a few days, then delete it and its
-   `phx.passivsure.com` DNS record (or move that host onto this Worker as a second route).
+3. Move `phx.passivsure.com` (prod and demo): delete its CNAME to herokudns.com in the
+   passivsure.com zone, then merge the change that adds it to `routes` (or re-run the main
+   deploy). Between the two the host answers nothing; a parse started then is lost and
+   ps-rails gives up after its retries. Remove the domain from Heroku
+   (`heroku domains:remove phx.passivsure.com -a ps-phx-parser`).
+4. Point staging back at `https://phx.passivsure.com`, then drop the `phx-parser` route.
+5. Scale the Heroku app to zero, watch a few days, then delete it.
 
 ## Measured
 
