@@ -1,10 +1,24 @@
 name: CI
 
+# Tests on every pull request and every push to main. On main, once the Python
+# tests and the Worker tests pass, the Deploy job ships the service to
+# Cloudflare (`wrangler deploy` from cloudflare/). The Worker at
+# phx-parser.passivsure.com serves every ps-rails deployment that points
+# PHX_PARSER_BASE_URL at it, so once prod does, a merge that passes is a
+# production deploy.
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+# A new push to the same PR supersedes the run in progress. On main nothing is
+# cancelled: a run killed mid-deploy could leave the container rollout half
+# done. Runs queue instead (GitHub keeps only the newest one waiting).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -20,7 +34,8 @@ jobs:
       - name: Set up Python
         run: uv python install 3.13
 
-      # Heroku's Python buildpack installs with `uv sync --locked`, which
+      # The container image (Dockerfile) installs with `uv sync --locked`, as
+      # Heroku's Python buildpack did, which
       # refuses to resolve when uv.lock disagrees with pyproject.toml.
       #
       # CI used to run a bare `uv sync`, which does the opposite: it resolves
@@ -42,3 +57,58 @@ jobs:
 
       - name: Test
         run: uv run pytest -v
+
+  worker-tests:
+    name: Worker tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tests are TypeScript run by node --test, which needs a Node that
+      # strips types on its own (23.6+). Node 24's --test needs a glob, not a
+      # directory (package.json's "test" script).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: [test, worker-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+
+      - run: npm ci
+
+      # Builds the image from ../Dockerfile with the runner's Docker, pushes it
+      # to Cloudflare's registry, then rolls the container and the Worker. The
+      # Worker secret PHX_PARSER_AUTH_TOKEN is set once with `wrangler secret
+      # put` and carries over between deploys; until it is, the Worker refuses
+      # everything but /health. A rollout restarts the container, which loses
+      # parse jobs in flight (app/jobs.py), as a dyno restart did on Heroku.
+      - name: wrangler deploy
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

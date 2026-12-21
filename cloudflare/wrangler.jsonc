@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "phx-parser",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // phx-parser.passivsure.com (zone passivsure.com). NOT phx.passivsure.com: that host is
+  // still a custom domain on the Heroku app ps-phx-parser, and taking it here would move
+  // staging, prod and demo at once. Each ps-rails app moves by its own PHX_PARSER_BASE_URL,
+  // staging first (README "Cutover").
+  "routes": [{ "pattern": "phx-parser.passivsure.com", "custom_domain": true }],
+  // The custom domain is the only way in: no workers.dev address, no preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  "containers": [
+    {
+      "class_name": "PhxParserContainer",
+      "image": "../Dockerfile",
+      "image_build_context": "..",
+      // ONE instance, never a pool: parse jobs live in the process's memory (app/jobs.py),
+      // so a poll must reach the instance that took the parse. Same rule as `--workers 1`.
+      "max_instances": 1,
+      // Parses are CPU-bound openpyxl, one at a time. 3 GiB is Cloudflare's minimum per vCPU
+      // for a custom size; a 34 MB workbook peaked near 150 MiB locally.
+      "instance_type": { "vcpu": 1, "memory_mib": 3072, "disk_mb": 4000 },
+      // Near ps-rails and R2's signed URLs (AWS us-east-1).
+      "constraints": { "regions": ["ENAM"] }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "PHX_PARSER", "class_name": "PhxParserContainer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PhxParserContainer"] }]
+}

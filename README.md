@@ -44,25 +44,31 @@ uv run ruff check .              # lint
 
 ## Deployment
 
-Heroku, separate pipeline (review apps / staging / prod) from the ps-rails app.
+A Cloudflare Container behind a small Worker, at `phx-parser.passivsure.com`; **merging to
+main deploys** once the tests pass. The `Dockerfile` installs with `uv sync --locked
+--no-dev`, so `uv.lock` must agree with `pyproject.toml` (CI checks it). Size, the
+one-instance rule, secrets and the cutover from Heroku: [cloudflare/README.md](cloudflare/README.md).
 
-Heroku's Python buildpack detects `uv.lock` and runs `uv sync --locked --no-dev` during the build — no `requirements.txt` is needed and shipping one alongside `uv.lock` triggers a "multiple package managers detected" build failure. To update deps:
+The Heroku app `ps-phx-parser` (`phx.passivsure.com`) keeps serving until every ps-rails
+deployment has moved its `PHX_PARSER_BASE_URL`. Its buildpack detects `uv.lock` and runs
+`uv sync --locked --no-dev`; no `requirements.txt` is needed, and shipping one alongside
+`uv.lock` triggers a "multiple package managers detected" build failure. To update deps:
 
 ```bash
 uv add <package>        # or `uv add --dev <package>` for test-only deps
 git add pyproject.toml uv.lock
 ```
 
-`.python-version` pins the Python version. The `Procfile` runs `uvicorn app.main:app --host 0.0.0.0 --port $PORT` against the venv the buildpack activates.
+`.python-version` pins the Python version for both.
 
 ### Configuration
 
 | Env var | Required | Purpose |
 |---|---|---|
 | `PHX_PARSER_AUTH_TOKEN` | yes (in prod) | Shared secret. `/parse` requires `Authorization: Bearer <token>`. Must match `PHX_PARSER_AUTH_TOKEN` on the ps-rails side. Generate with `openssl rand -hex 32`. If unset, auth is disabled (a startup warning is logged) — fine for tests/CI, **unsafe for any publicly reachable host**. |
-| `PORT` | (auto) | Heroku injects. |
+| `PORT` | (auto) | Heroku injects; the container image sets 8000. |
 
-`/health` and `/versions` are always open (Heroku's router needs `/health`).
+`/health` and `/versions` are open in the service. On Cloudflare the Worker leaves only `/health` open.
 
 ## License
 
